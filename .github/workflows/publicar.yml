@@ -1,8 +1,10 @@
-# Publica a versão que está no ramo "pacote" como Release (só quando você toca em "Run workflow").
+# Publica sozinha a versão enviada para o ramo "pacote" como Release.
 # Os apps ORION e Servidor Orion leem releases/latest/download/atualizacao.json deste repositório.
 name: Publicar versão
 
 on:
+  push:
+    branches: [pacote]
   workflow_dispatch:
 
 permissions:
