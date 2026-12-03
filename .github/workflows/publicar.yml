@@ -1,0 +1,45 @@
+# Publica a versão que está no ramo "pacote" como Release (só quando você toca em "Run workflow").
+# Os apps ORION e Servidor Orion leem releases/latest/download/atualizacao.json deste repositório.
+name: Publicar versão
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pegar os arquivos da versão
+        uses: actions/checkout@v4
+        with:
+          ref: pacote
+
+      - name: Conferir os arquivos (nome, tamanho e SHA-256)
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          feed = json.load(open("atualizacao.json"))
+          tag = open("tag.txt").read().strip()
+          for pkg, app in feed["apps"].items():
+              name = app["url"].rsplit("/", 1)[1]
+              assert f"/releases/download/{tag}/" in app["url"], f"{pkg}: link aponta para outra versão"
+              assert os.path.getsize(name) == app["size"], f"{name}: tamanho diferente do atualizacao.json"
+              digest = hashlib.sha256(open(name, "rb").read()).hexdigest()
+              assert digest == app["sha256"], f"{name}: SHA-256 diferente do atualizacao.json"
+              print(f"{name}: ok ({app['versionName']})")
+          PY
+
+      - name: Criar a Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(cat tag.txt)
+          gh release create "$TAG" Orion.apk Servidor-Orion.apk atualizacao.json \
+            --repo "$GITHUB_REPOSITORY" --target main --title "ORION $TAG" \
+            --notes-file novidades.txt --latest
+
+      - name: Apagar o ramo temporário
+        run: git push origin --delete pacote
